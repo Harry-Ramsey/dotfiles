@@ -1,34 +1,77 @@
 return {
-  {
-    "mason-org/mason.nvim",
-    config = function()
-      require("mason").setup()
-    end
+  'saghen/blink.cmp',
+  dependencies = {
+    'saghen/blink.lib',
   },
-  {
-    "mason-org/mason-lspconfig.nvim",
-    event = { "BufReadPre" },
-    config = function()
-      require("mason-lspconfig").setup({
-        ensure_installed = {
-            "lua_ls",
-            "pyright",
-            "clangd",
-            "rust_analyzer",
-        }
-      })
-    end
+  build = function()
+    require('blink.cmp').build():pwait()
+  end,
+  event = {
+    "BufReadPre",
+    "BufNewFile"
   },
-  {
-    "neovim/nvim-lspconfig",
-    dependencies = { "saghen/blink.cmp" },
-    event = { "BufReadPre" },
-    keys = {
-      { "<leader>fd", "<cmd> lua vim.lsp.buf.definition()<CR>", desc = "View function definition"},
+  opts = {
+    keymap = {
+      preset = 'enter'
     },
-    config = function()
-      local cmpengine = require("blink.cmp")
-      local capabilities = cmpengine.get_lsp_capabilities()
+    completion = {
+      documentation = {
+        auto_show = true,
+        auto_show_delay_ms = 500,
+      },
+      list = {
+        selection = {
+          preselect = true,
+        },
+      },
+      ghost_text = {
+        enabled = true,
+      },
+    },
+    cmdline = {
+      keymap = {
+        preset = 'inherit'
+      },
+      completion = {
+        menu = {
+          auto_show = true,
+        },
+      },
+    },
+    signature = {
+      enabled = true
+    },
+    sources = {
+      default = {
+        'lsp',
+        'path',
+        'snippets',
+        'buffer'
+      }
+    },
+    fuzzy = {
+        implementation = "rust"
+    },
+  },
+  config = function(_, opts)
+    require("blink.cmp").setup(opts)
+
+    vim.lsp.config("*", {
+      capabilities = require("blink.cmp").get_lsp_capabilities(),
+    })
+
+    local servers = {}
+    local directory = vim.fn.stdpath("config") .. "/lua/ramsey/lsp"
+
+    for name, kind in vim.fs.dir(directory) do
+      if kind == "file" and name:match("%.lua$") then
+        local server = name:gsub("%.lua$", "")
+
+        vim.lsp.config(server, require("ramsey.lsp." .. server))
+        servers[#servers + 1] = server
+      end
     end
-  }
+
+    vim.lsp.enable(servers)
+  end,
 }
